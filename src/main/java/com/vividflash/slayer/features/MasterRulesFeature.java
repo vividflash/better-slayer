@@ -321,7 +321,8 @@ public class MasterRulesFeature implements Feature
         if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
         {
             nearbyMasters.clear();
-            if (log.isDebugEnabled())
+            // a hop resets and reloads the same state every time; log only login and logout
+            if (log.isDebugEnabled() && event.getGameState() != GameState.HOPPING)
             {
                 log.debug("[state] game state {}, nearby masters cleared", event.getGameState());
             }

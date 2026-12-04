@@ -274,6 +274,13 @@ public class NieveInsteadOfSteveFeature implements Feature
     // Files an observed varbit value as the server's own. A write of ours posts no varbit event, so
     // every event carries the server's value. Once the server says Nieve, the pin has nothing left
     // to hold. Unknown values are ignored.
+    // Last server value and pin written to the debug log. Every hop resets the value to unknown,
+    // passes the varbit default, then the real value and pins again, so only a new settled state is
+    // logged.
+    private int loggedServerValue = -1;
+    private boolean loggedPinned;
+    private int loggedTaskMaster = -1;
+
     private void observe(int exposed)
     {
         if (exposed != SHOWING_STEVE && exposed != SHOWING_NIEVE)
@@ -281,15 +288,20 @@ public class NieveInsteadOfSteveFeature implements Feature
             return;
         }
 
-        if (serverValue != exposed && log.isDebugEnabled())
+        if (serverValue != exposed && serverValue != -1 && exposed != loggedServerValue && log.isDebugEnabled())
         {
+            loggedServerValue = exposed;
             log.debug("[nieve] server varbit {} -> {}", serverValue, exposed);
         }
         serverValue = exposed;
         if (exposed == SHOWING_NIEVE && pinned)
         {
             pinned = false;
-            log.debug("[nieve] unpinned, server shows Nieve");
+            if (log.isDebugEnabled())
+            {
+                loggedPinned = false;
+                log.debug("[nieve] unpinned, server shows Nieve");
+            }
         }
     }
 
@@ -300,8 +312,9 @@ public class NieveInsteadOfSteveFeature implements Feature
             return;
         }
 
-        if (!pinned && log.isDebugEnabled())
+        if (!pinned && !loggedPinned && log.isDebugEnabled())
         {
+            loggedPinned = true;
             log.debug("[nieve] pinned to Nieve, server value {}", serverValue);
         }
         pinned = true;
@@ -320,8 +333,10 @@ public class NieveInsteadOfSteveFeature implements Feature
         }
 
         pinned = false;
-        if (log.isDebugEnabled())
+        // a hop or logout hands back and re-pins on arrival; only a logged-in unpin is news
+        if (log.isDebugEnabled() && client.getGameState() == GameState.LOGGED_IN)
         {
+            loggedPinned = false;
             log.debug("[nieve] unpinned, varbit handed back to {}", serverValue);
         }
         if (serverValue == SHOWING_STEVE || serverValue == SHOWING_NIEVE)
@@ -355,6 +370,8 @@ public class NieveInsteadOfSteveFeature implements Feature
             return;
         }
 
+        boolean wasNearby = steveNearby;
+        boolean wasTask = steveTask;
         steveTask = client.getVarbitValue(VarbitID.SLAYER_MASTER) == TASK_MASTER_STEVE;
 
         steveNpcs.clear();
@@ -366,7 +383,8 @@ public class NieveInsteadOfSteveFeature implements Feature
             }
         }
         steveNearby = !steveNpcs.isEmpty();
-        if (log.isDebugEnabled())
+        // every region load refreshes; log only when a value changed
+        if (log.isDebugEnabled() && (steveNearby != wasNearby || steveTask != wasTask))
         {
             log.debug("Steve state refreshed: nearby={} task={}", steveNearby, steveTask);
         }
@@ -430,7 +448,10 @@ public class NieveInsteadOfSteveFeature implements Feature
             contactPending = true;
             contactDialogueSeen = false;
             contactIdleTicks = 0;
-            log.debug("NPC Contact clicked, dialogue gate open");
+            if (log.isDebugEnabled())
+            {
+                log.debug("NPC Contact clicked, dialogue gate open");
+            }
         }
     }
 
@@ -440,9 +461,12 @@ public class NieveInsteadOfSteveFeature implements Feature
         if (event.getVarbitId() == VarbitID.SLAYER_MASTER)
         {
             steveTask = event.getValue() == TASK_MASTER_STEVE;
-            if (log.isDebugEnabled())
+            // a hop passes 0 before the real master; log a new settled value only
+            int master = event.getValue();
+            if (log.isDebugEnabled() && master != loggedTaskMaster && (master != 0 || loggedTaskMaster < 0))
             {
-                log.debug("Task master {}, steveTask={}", event.getValue(), steveTask);
+                loggedTaskMaster = master;
+                log.debug("Task master {}, steveTask={}", master, steveTask);
             }
             return;
         }
@@ -469,7 +493,10 @@ public class NieveInsteadOfSteveFeature implements Feature
                 contactPending = false;
                 contactDialogueSeen = false;
                 contactIdleTicks = 0;
-                log.debug("NPC Contact conversation over, dialogue gate closed");
+                if (log.isDebugEnabled())
+                {
+                    log.debug("NPC Contact conversation over, dialogue gate closed");
+                }
             }
         }
     }
@@ -532,7 +559,10 @@ public class NieveInsteadOfSteveFeature implements Feature
             if (contactPending && dialogueOpen && !contactDialogueSeen)
             {
                 contactDialogueSeen = true;
-                log.debug("NPC Contact dialogue opened");
+                if (log.isDebugEnabled())
+                {
+                    log.debug("NPC Contact dialogue opened");
+                }
             }
         }
         if (!active)
@@ -666,13 +696,19 @@ public class NieveInsteadOfSteveFeature implements Feature
         if (name != null && STEVE.equals(label))
         {
             name.setText(NIEVE);
-            log.debug("[dialog] speaker renamed to Nieve");
+            if (log.isDebugEnabled())
+            {
+                log.debug("[dialog] speaker renamed to Nieve");
+            }
         }
 
         Widget chathead = client.getWidget(InterfaceID.ChatLeft.HEAD);
         if (chathead != null && chathead.getModelId() == STEVE_CHATHEAD)
         {
-            log.debug("[dialog] chathead swapped to Nieve");
+            if (log.isDebugEnabled())
+            {
+                log.debug("[dialog] chathead swapped to Nieve");
+            }
             chathead.setModelId(NIEVE_CHATHEAD);
         }
 
@@ -713,14 +749,20 @@ public class NieveInsteadOfSteveFeature implements Feature
         String plain = plainText(text);
         if (NEW_MASTER_OPTION.equals(plain))
         {
-            log.debug("[dialog] player option echo reworded");
+            if (log.isDebugEnabled())
+            {
+                log.debug("[dialog] player option echo reworded");
+            }
             text.setText(NEW_MASTER_OPTION_REWRITE);
             return;
         }
 
         if (CONDOLENCE_LINE.equals(plain))
         {
-            log.debug("[dialog] condolence line reworded");
+            if (log.isDebugEnabled())
+            {
+                log.debug("[dialog] condolence line reworded");
+            }
             text.setText(CONDOLENCE_REWRITE);
             return;
         }
@@ -728,7 +770,10 @@ public class NieveInsteadOfSteveFeature implements Feature
         String raw = text.getText();
         if (raw != null && raw.contains(STEVE))
         {
-            log.debug("[dialog] player line renamed Steve to Nieve");
+            if (log.isDebugEnabled())
+            {
+                log.debug("[dialog] player line renamed Steve to Nieve");
+            }
             text.setText(raw.replace(STEVE, NIEVE));
         }
     }
@@ -753,7 +798,10 @@ public class NieveInsteadOfSteveFeature implements Feature
         {
             if (child != null && NEW_MASTER_OPTION.equals(plainText(child)))
             {
-                log.debug("[dialog] chat option reworded");
+                if (log.isDebugEnabled())
+                {
+                    log.debug("[dialog] chat option reworded");
+                }
                 child.setText(NEW_MASTER_OPTION_REWRITE);
             }
         }
@@ -804,7 +852,10 @@ public class NieveInsteadOfSteveFeature implements Feature
             return;
         }
 
-        log.debug("[contact] Steve row relabeled to Nieve");
+        if (log.isDebugEnabled())
+        {
+            log.debug("[contact] Steve row relabeled to Nieve");
+        }
         entries[labelIndex].setText(NIEVE);
         chathead.setModelId(NIEVE_CHATHEAD);
     }
@@ -883,7 +934,10 @@ public class NieveInsteadOfSteveFeature implements Feature
             String plain = plainText(line);
             if (GRAVE_TITLE_ORIGINAL.equals(plain))
             {
-                log.debug("[grave] memorial rewritten");
+                if (log.isDebugEnabled())
+                {
+                    log.debug("[grave] memorial rewritten");
+                }
                 line.setText(GRAVE_TITLE_REWRITE);
             }
             else if (plain.startsWith(GRAVE_MEMORIAL_MARKER))

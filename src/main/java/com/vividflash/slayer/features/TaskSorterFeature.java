@@ -196,7 +196,10 @@ public class TaskSorterFeature implements Feature
             rewardsLoaded = false;
             resetSignatures();
             movedWidgets.clear();
-            log.debug("[sort] interface closed");
+            if (log.isDebugEnabled())
+            {
+                log.debug("[sort] interface closed");
+            }
             return;
         }
 

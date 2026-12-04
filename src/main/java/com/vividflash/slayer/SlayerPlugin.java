@@ -44,6 +44,7 @@ import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 
@@ -60,7 +61,8 @@ public class SlayerPlugin extends Plugin
     // The release the one-time notice below belongs to, not the packaged version.
     private static final String VERSION = "1.5";
     private static final String UPDATE_MESSAGE =
-        "Better Slayer v" + VERSION + ": Fixed the Task Lock Icons in the Task Sorter";
+        "Better Slayer v" + VERSION
+            + ": Fixed the Task Lock Icons in the Task Sorter";
 
     // Dark red for the one-time notice, legible on either chatbox background.
     private static final Color UPDATE_MESSAGE_COLOR = new Color(0x8B0000);
@@ -106,13 +108,27 @@ public class SlayerPlugin extends Plugin
     @Override
     protected void shutDown()
     {
-        log.debug("[state] shutDown");
+        if (log.isDebugEnabled())
+        {
+            log.debug("[state] shutDown");
+        }
         features.forEach(Feature::shutDown);
         features.clear();
     }
 
     // Shows the update notice once, on the first login after the version changes. The stored
     // version gates it, so no per-login flag is needed.
+    // Each feature logs its settings once at startup; this logs every later change, so a
+    // setting switched mid-session shows up in the dev log too.
+    @Subscribe
+    public void onConfigChanged(ConfigChanged event)
+    {
+        if (log.isDebugEnabled() && SlayerConfig.GROUP.equals(event.getGroup()))
+        {
+            log.debug("[config] changed {}: {} -> {}", event.getKey(), event.getOldValue(), event.getNewValue());
+        }
+    }
+
     @Subscribe
     public void onGameStateChanged(GameStateChanged event)
     {

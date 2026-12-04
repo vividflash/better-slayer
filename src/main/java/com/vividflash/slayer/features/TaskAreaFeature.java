@@ -95,7 +95,7 @@ public class TaskAreaFeature implements Feature
         if (state == GameState.LOGGING_IN || state == GameState.HOPPING || state == GameState.CONNECTION_LOST)
         {
             loginSync = true;
-            if (log.isDebugEnabled())
+            if (log.isDebugEnabled() && state != GameState.HOPPING)
             {
                 log.debug("[state] game state {}, area announce paused until next tick", state);
             }
@@ -118,7 +118,8 @@ public class TaskAreaFeature implements Feature
 
         if (loginSync || !config.showTaskArea())
         {
-            if (log.isDebugEnabled())
+            // the login sync replays the varp on every login and hop; only a skipped real change is news
+            if (log.isDebugEnabled() && !loginSync)
             {
                 log.debug("[area] varp changed, not announced loginSync={} showTaskArea={}", loginSync, config.showTaskArea());
             }

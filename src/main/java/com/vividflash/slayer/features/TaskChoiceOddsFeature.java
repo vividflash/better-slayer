@@ -496,6 +496,8 @@ public class TaskChoiceOddsFeature implements Feature
         return MortimerTask.BASELINE;
     }
 
+    private int loggedMortimerTasks = -1;
+
     @Subscribe
     public void onVarbitChanged(VarbitChanged event)
     {
@@ -508,9 +510,11 @@ public class TaskChoiceOddsFeature implements Feature
         {
             // The pick weighs the tasks completed count, which runs no refresh.
             offerRows = null;
-            if (log.isDebugEnabled())
+            int done = client.getVarpValue(VarPlayerID.SLAYER_MORTIMER_TASKS_COMPLETED);
+            // a hop passes 0 before the real count; log a new settled count only
+            if (log.isDebugEnabled() && done != loggedMortimerTasks && (done != 0 || loggedMortimerTasks < 0))
             {
-                int done = client.getVarpValue(VarPlayerID.SLAYER_MORTIMER_TASKS_COMPLETED);
+                loggedMortimerTasks = done;
                 log.debug("[mortimer] tasks completed varp -> {}, panel shows {}, Auto resolves to {}", done,
                     TaskPickScorer.mortimerTasksLabel(done), TaskPickScorer.resolve(TaskPickMode.AUTO, done));
             }
@@ -615,7 +619,10 @@ public class TaskChoiceOddsFeature implements Feature
         }
         if (state == GameState.LOGIN_SCREEN)
         {
-            log.debug("[state] login screen, taken task cleared");
+            if (log.isDebugEnabled())
+            {
+                log.debug("[state] login screen, taken task cleared");
+            }
             taken = null;
             choiceInterfaceLoaded = false;
             offerRows = null;
@@ -634,7 +641,10 @@ public class TaskChoiceOddsFeature implements Feature
         {
             if (Boolean.parseBoolean(event.getNewValue()))
             {
-                log.debug("[baseline] recalculation requested");
+                if (log.isDebugEnabled())
+                {
+                    log.debug("[baseline] recalculation requested");
+                }
                 clientThread.invokeLater(() ->
                 {
                     if (running)
@@ -690,10 +700,7 @@ public class TaskChoiceOddsFeature implements Feature
         }
         catch (RuntimeException e)
         {
-            if (log.isDebugEnabled())
-            {
-                log.debug("[baseline] not recalculated", e);
-            }
+            log.warn("[baseline] not recalculated", e);
         }
     }
 
